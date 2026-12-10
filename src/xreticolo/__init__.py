@@ -20,10 +20,11 @@ periodictable), so any element or compound works.
 functions are thin, tested convenience wrappers around the ones used most.
 """
 
+from ._locate import OctaveNotFoundError, find_octave_cli
 from ._octave import OctaveError, OctaveSession, call
 from .materials import index_of_refraction
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 
 def vls_trajectory(E_eV, E0_eV, g_lpm, p_m, q_m, cff):
@@ -51,6 +52,8 @@ __all__ = [
     "call",
     "OctaveError",
     "OctaveSession",
+    "OctaveNotFoundError",
+    "find_octave_cli",
     "index_of_refraction",
     "vls_trajectory",
     "efficiency_blazedx",

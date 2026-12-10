@@ -1,13 +1,19 @@
 import math
-import shutil
 
 import pytest
 
 xr = pytest.importorskip("xreticolo")
 
-pytestmark = pytest.mark.skipif(
-    shutil.which("octave-cli") is None, reason="octave-cli not on PATH"
-)
+
+def _has_octave():
+    try:
+        xr.find_octave_cli()
+    except xr.OctaveNotFoundError:
+        return False
+    return True
+
+
+pytestmark = pytest.mark.skipif(not _has_octave(), reason="GNU Octave not found")
 
 
 def test_vls_trajectory_and_blazed_efficiency():

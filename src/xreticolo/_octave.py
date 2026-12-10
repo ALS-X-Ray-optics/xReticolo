@@ -1,6 +1,8 @@
 """Low-level bridge to Blazr.m running under GNU Octave.
 
-Requires Octave on PATH (tested with 10.3.0): brew install octave
+Requires GNU Octave (tested with 10.3.0 on macOS, 11.3.0 on Windows). It is
+found on PATH or in the standard install folders, or set XRETICOLO_OCTAVE:
+see _locate.find_octave_cli.
 
 Calls are piped to a single, lazily-started, long-lived octave-cli process
 rather than spawning a fresh one per call: process startup is the dominant
@@ -10,12 +12,13 @@ process turns a "1 second per point" sweep into "1 second, then fast".
 
 import atexit
 import json
-import shutil
+import os
 import subprocess
 import threading
 from pathlib import Path
 
 from . import materials
+from ._locate import OctaveError, OctaveNotFoundError, find_octave_cli
 
 _PACKAGE_DIR = Path(__file__).resolve().parent
 _RESOURCES_DIR = _PACKAGE_DIR / "_resources"
@@ -31,17 +34,9 @@ warning('off','octave:get_input:invalid_utf8');
 warning('off','Octave:data-file-in-path');
 """
 
-_SETUP_PATH = f"""
-addpath('{_RESOURCES_DIR}');
-addpath(genpath('{_ENGINE_DIR}'));
-"""
-
 _RESULT_MARKER = "XRETICOLO_JSON:"
+
 _ERROR_MARKER = "XRETICOLO_ERROR:"
-
-
-class OctaveError(RuntimeError):
-    """Raised when a Blazr.m call fails inside Octave."""
 
 
 def _to_octave_literal(value):
@@ -64,6 +59,14 @@ def _build_set_material_code(material):
         f"{_to_octave_literal(E_eV.tolist())}, "
         f"{_to_octave_literal(n.real.tolist())}, "
         f"{_to_octave_literal(n.imag.tolist())});\n"
+    )
+
+
+def _setup_path_code():
+    # _to_octave_literal quotes safely, e.g. a user folder with an apostrophe
+    return (
+        f"addpath({_to_octave_literal(str(_RESOURCES_DIR))});\n"
+        f"addpath(genpath({_to_octave_literal(str(_ENGINE_DIR))}));\n"
     )
 
 
@@ -96,24 +99,38 @@ class OctaveSession:
 
     Otherwise, `xreticolo.call(...)` lazily starts and reuses one shared
     session for the lifetime of the process.
+
+    octave_cli: path to the octave-cli executable, or the folder containing
+    it. If omitted, the XRETICOLO_OCTAVE environment variable, PATH and the
+    standard install folders are searched; OctaveNotFoundError explains how
+    to fix it if Octave is not found.
     """
 
-    def __init__(self):
-        if shutil.which("octave-cli") is None:
-            raise OctaveError(
-                "octave-cli not found on PATH. Install Octave, e.g. `brew install octave`."
-            )
-        self._lock = threading.Lock()
-        self._proc = subprocess.Popen(
-            ["octave-cli", "--no-gui", "--norc", "--quiet"],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            bufsize=1,
-            cwd=_RESOURCES_DIR,
+    def __init__(self, octave_cli=None):
+        self.octave_cli = find_octave_cli(octave_cli)
+        # Octave found outside PATH (e.g. the default Windows install) still
+        # needs its own folder on PATH to find its DLLs and helper programs.
+        env = dict(os.environ)
+        env["PATH"] = os.pathsep.join(
+            [str(Path(self.octave_cli).parent), env.get("PATH", "")]
         )
-        self._proc.stdin.write(_SUPPRESS_WARNINGS + _SETUP_PATH)
+        self._lock = threading.Lock()
+        try:
+            self._proc = subprocess.Popen(
+                [self.octave_cli, "--no-gui", "--norc", "--quiet"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+                cwd=_RESOURCES_DIR,
+                env=env,
+            )
+        except OSError as err:
+            raise OctaveError(
+                f"found Octave at {self.octave_cli} but could not start it: {err}"
+            ) from err
+        self._proc.stdin.write(_SUPPRESS_WARNINGS + _setup_path_code())
         self._proc.stdin.flush()
         # materials whose index table has been sent to this process
         self._registered_materials = set()

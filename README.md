@@ -12,8 +12,26 @@ xReticolo is introduced, with worked examples, in
 ## Requirements
 
 - Python >= 3.9
-- [Octave](https://octave.org/) on `PATH` (tested with 10.3.0):
-  `brew install octave` (macOS) / `apt install octave` (Debian/Ubuntu)
+- [GNU Octave](https://octave.org/) (tested with 10.3.0 on macOS and
+  11.3.0 on Windows 11):
+  - macOS: `brew install octave`
+  - Debian/Ubuntu: `sudo apt install octave`
+  - Windows: the installer from
+    [octave.org/download](https://octave.org/download#ms-windows)
+
+xreticolo looks for `octave-cli` on `PATH` and in the standard install
+folders (e.g. `C:\Program Files\GNU Octave\Octave-*\mingw64\bin` on
+Windows, whose installer does not add Octave to `PATH`). For an install
+elsewhere, set `XRETICOLO_OCTAVE` to the `octave-cli` executable or its
+folder:
+
+```python
+import os
+os.environ["XRETICOLO_OCTAVE"] = r"D:\tools\Octave-11.3.0\mingw64\bin"
+```
+
+If Octave can't be found, the error says where xreticolo looked and how to
+fix it. `xr.find_octave_cli()` returns the path that will be used.
 
 ## Install
 
