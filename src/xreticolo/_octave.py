@@ -37,6 +37,7 @@ warning('off','Octave:data-file-in-path');
 _RESULT_MARKER = "XRETICOLO_JSON:"
 
 _ERROR_MARKER = "XRETICOLO_ERROR:"
+_READY_MARKER = "XRETICOLO_READY:"
 
 
 def _to_octave_literal(value):
@@ -130,10 +131,48 @@ class OctaveSession:
             raise OctaveError(
                 f"found Octave at {self.octave_cli} but could not start it: {err}"
             ) from err
-        self._proc.stdin.write(_SUPPRESS_WARNINGS + _setup_path_code())
-        self._proc.stdin.flush()
         # materials whose index table has been sent to this process
         self._registered_materials = set()
+        self._check_startup()
+
+    def _check_startup(self):
+        """Fail now, with a useful message, if Octave can't run Blazr.m.
+
+        Octave either dies at startup (e.g. missing DLLs) or runs but cannot
+        see xreticolo's files (e.g. a sandboxed snap install).
+        """
+        try:
+            self._proc.stdin.write(
+                _SUPPRESS_WARNINGS
+                + _setup_path_code()
+                + f"printf('{_READY_MARKER}%d\\n', exist('Blazr'));\nfflush(stdout);\n"
+            )
+            self._proc.stdin.flush()
+        except OSError:
+            pass  # Octave already exited: its output, read below, says why
+        output = []
+        while True:
+            line = self._proc.stdout.readline()
+            if line == "":
+                self.close()
+                tail = "".join(output[-20:]).strip() or "(no output)"
+                raise OctaveError(
+                    f"Octave ({self.octave_cli}) exited while starting up. "
+                    f"Its output:\n{tail}\n"
+                    f"Check that this Octave works on its own, or point "
+                    f"XRETICOLO_OCTAVE at another installation."
+                )
+            if line.startswith(_READY_MARKER):
+                break
+            output.append(line)
+        if line[len(_READY_MARKER):].strip() == "0":
+            self.close()
+            raise OctaveError(
+                f"Octave ({self.octave_cli}) started but cannot see xreticolo's "
+                f"files in {_RESOURCES_DIR}. A sandboxed Octave (snap, flatpak) "
+                f"may not be allowed to read that folder: use a native or conda "
+                f"install of Octave, and point XRETICOLO_OCTAVE at it if needed."
+            )
 
     def is_alive(self):
         return self._proc.poll() is None

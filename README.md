@@ -13,15 +13,19 @@ xReticolo is introduced, with worked examples, in
 
 - Python >= 3.9
 - [GNU Octave](https://octave.org/) (tested with 10.3.0 on macOS and
-  11.3.0 on Windows 11):
-  - macOS: `brew install octave`
-  - Debian/Ubuntu: `sudo apt install octave`
+  11.3.0 on Windows 11), any of:
+  - macOS: `brew install octave` (or MacPorts: `sudo port install octave`)
+  - Debian/Ubuntu: `sudo apt install octave`; Fedora/RHEL: `sudo dnf install octave`
   - Windows: the installer from
     [octave.org/download](https://octave.org/download#ms-windows)
+  - macOS/Linux with conda: `conda install -c conda-forge octave`
 
-xreticolo looks for `octave-cli` on `PATH` and in the standard install
-folders (e.g. `C:\Program Files\GNU Octave\Octave-*\mingw64\bin` on
-Windows, whose installer does not add Octave to `PATH`). For an install
+xreticolo finds Octave even when it isn't on `PATH`, which is common: the
+Windows installer doesn't add it, apps started from the macOS Dock don't see
+Homebrew's folder, and a conda environment's folders are only on `PATH` when
+it is activated. It looks on `PATH`, in the running Python environment, and
+in the standard install folders (`C:\Program Files\GNU Octave\Octave-*`,
+Homebrew, MacPorts, `Octave-*.app`, `/usr/bin`, snap). For an install
 elsewhere, set `XRETICOLO_OCTAVE` to the `octave-cli` executable or its
 folder:
 
@@ -30,8 +34,9 @@ import os
 os.environ["XRETICOLO_OCTAVE"] = r"D:\tools\Octave-11.3.0\mingw64\bin"
 ```
 
-If Octave can't be found, the error says where xreticolo looked and how to
-fix it. `xr.find_octave_cli()` returns the path that will be used.
+If Octave can't be found or can't start, the error says where xreticolo
+looked and how to fix it. `xr.find_octave_cli()` returns the path that will
+be used. Octave installed with Flatpak is not supported.
 
 ## Install
 
