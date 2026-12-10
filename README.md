@@ -78,8 +78,39 @@ too. The index itself is available directly:
 xr.index_of_refraction("Au", 806)   # 1 - delta - i*beta
 ```
 
-See [`examples/`](examples/) for full worked notebooks (blazed and lamellar
-gratings, efficiency vs. photon energy).
+See [`examples/`](https://github.com/ALS-X-Ray-optics/xReticolo/tree/main/examples)
+for full worked notebooks: blazed and lamellar gratings, efficiency vs.
+photon energy, and the harmonics example below.
+
+## Example: a blazed grating and its harmonics
+
+A grating set to pass energy *E* in the +1 order also passes 2*E* in the +2
+order and 3*E* in the +3 order, at the same angles. This follows an
+850 l/mm, 1.2° blaze, gold-coated VLS grating (parameters from an SSRL 10-1
+low-energy grating design) from 50 to 200 eV and computes all three
+([full notebook](https://github.com/ALS-X-Ray-optics/xReticolo/blob/main/examples/example_03_harmonics.ipynb)):
+
+```python
+import numpy as np
+import xreticolo as xr
+
+g_lpm, blazed_angle_deg, cff, material = 850e3, 1.2, 2.1, "Au"
+E_opt_eV, p_m, q_m = 100, 18.0, 23.5       # VLS focusing
+Es_eV = np.linspace(50, 200, 31)           # fundamental energies
+
+eta = {m: np.zeros_like(Es_eV) for m in (1, 2, 3)}
+for i, E_eV in enumerate(Es_eV):
+    alpha_rad, _, _ = xr.vls_trajectory(E_eV, E_opt_eV, g_lpm, p_m, q_m, cff)
+    for m in (1, 2, 3):   # order m passes energy m*E at the same angle
+        eta[m][i] = xr.efficiency_blazedx(
+            g_lpm, blazed_angle_deg, m * E_eV, np.pi / 2 - alpha_rad, material, m
+        )
+```
+
+![Efficiency of the 1st, 2nd and 3rd orders vs. fundamental photon energy](https://raw.githubusercontent.com/ALS-X-Ray-optics/xReticolo/main/docs/example_03_harmonics.png)
+
+The +2 order reaches about 30% of the +1 order's efficiency at 200 eV; the
++3 order stays below 6%. The 93 calculations take under ten seconds.
 
 ## What's bundled
 
