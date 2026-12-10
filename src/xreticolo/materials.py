@@ -26,6 +26,9 @@ DEFAULT_DENSITIES = {
     "SiC": 2.9,
 }
 
+# h*c [eV*m] (CODATA 2018), photon wavelength = _HC_EV_M / E_eV
+_HC_EV_M = 1.23984198e-6
+
 # Henke tables cover 10 eV - 30 keV.
 E_MIN_EV = 10.0
 E_MAX_EV = 30000.0
@@ -101,3 +104,27 @@ def is_material(value):
     except ValueError:
         return False
     return True
+
+
+def mirror_reflectivity(material, E_eV, grazing_angle_rad, roughness_m=0.0):
+    """Reflectivity of a thick, flat mirror (s-polarization).
+
+    Fresnel reflectivity of a single interface with Nevot-Croce roughness,
+    the model of the CXRO "mirror" calculator. Arguments broadcast against
+    each other like numpy arrays, so a grid of energies and angles works:
+
+        R = mirror_reflectivity("Au", Es_eV[:, None], angles_rad[None, :])
+
+    ``material`` as for index_of_refraction ("Rh", "SiO2@2.2", ...);
+    ``roughness_m`` is the rms high-spatial-frequency roughness [m].
+    """
+    E_eV, grazing_angle_rad = np.broadcast_arrays(
+        np.asarray(E_eV, dtype=float), np.asarray(grazing_angle_rad, dtype=float)
+    )
+    n = index_of_refraction(material, E_eV)
+    k0 = 2 * np.pi * E_eV / _HC_EV_M
+    k_in = k0 * np.sin(grazing_angle_rad)
+    k_out = k0 * np.sqrt(n**2 - np.cos(grazing_angle_rad) ** 2)
+    r = (k_in - k_out) / (k_in + k_out) * np.exp(-2 * k_in * k_out * roughness_m**2)
+    R = np.abs(r) ** 2
+    return float(R) if R.ndim == 0 else R

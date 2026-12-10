@@ -68,6 +68,41 @@ eta = xr.call("efficiency_lamellar", pitch_m, thickness_m, wavelength_m,
               grazing_angle_rad, "Au")
 ```
 
+### Saving results
+
+`xr.save_efficiency_csv` writes efficiencies to a CSV file: the first row
+describes the grating (`key=value` cells, plus the xreticolo version and
+the column names), and each following row is one photon energy, with one
+efficiency column per curve. `xr.read_efficiency_csv` reads it back.
+
+```python
+import numpy as np
+import xreticolo as xr
+
+g_lpm, blaze_deg, E0_eV, p_m, q_m, cff = 287.44e3, 0.40, 806, 24.301, 7.573, 1.577
+E_eV = np.linspace(400, 1600, 7)
+alpha_rad, _, _ = xr.vls_trajectory(E_eV, E0_eV, g_lpm, p_m, q_m, cff)
+eta = {f"{coating} order 1": [xr.efficiency_blazedx(g_lpm, blaze_deg, E, np.pi / 2 - a, coating, 1)
+                            for E, a in zip(E_eV, alpha_rad)]
+       for coating in ("Au", "Ni")}
+
+xr.save_efficiency_csv(
+    "blazed_grating.csv", E_eV, eta,
+    grating={"type": "blazed", "g_lpm": g_lpm, "blaze_deg": blaze_deg,
+             "E0_eV": E0_eV, "cff": cff},
+)
+E_eV, eta, grating = xr.read_efficiency_csv("blazed_grating.csv")
+```
+
+gives
+
+```text
+type=blazed,g_lpm=287440.0,blaze_deg=0.4,E0_eV=806,cff=1.577,xreticolo=0.3.0,columns=E_eV;Au order 1;Ni order 1
+400.0,0.28139751892122195,0.39789317971834565
+600.0,0.3563514784240398,0.47914988814815884
+...
+```
+
 ## Materials
 
 The `material` argument is any chemical formula, optionally with a density
@@ -85,7 +120,48 @@ xr.index_of_refraction("Au", 806)   # 1 - delta - i*beta
 
 See [`examples/`](https://github.com/ALS-X-Ray-optics/xReticolo/tree/main/examples)
 for full worked notebooks: blazed and lamellar gratings, efficiency vs.
-photon energy, and the harmonics example below.
+photon energy, the harmonics example below, a measured (AFM) groove
+profile, the throughput of a whole monochromator (pre-mirror × grating), a
+lamellar-grating depth and duty-cycle sweep against harmonic contamination,
+and a speed test for your computer.
+
+## How long does it take?
+
+Each efficiency is one RETICOLO solve in Octave (one "iteration"). Speed
+depends a lot on the computer: an Apple M2 Max does about 12 it/s on a
+typical blazed grating, while a small Windows PC (an Intel NUC) has been
+seen at about 1 it/s. Measure yours, and get each example's expected
+runtime on it, with:
+
+```python
+import xreticolo as xr
+xr.speed_test()
+```
+
+| Typical solve (one energy, one order) | Apple M2 Max |
+|---|---|
+| Starting Octave (once per Python session) | 0.6 s |
+| Blazed grating, `efficiency_blazedx` (20 layers, 21 Fourier orders) | 12 it/s |
+| Lamellar grating, `efficiency_lamellarx` | 40 it/s |
+| Arbitrary profile, `efficiency_profile` (100 layers, 41 Fourier orders) | 1.9 it/s |
+
+| Example notebook, run top to bottom | Apple M2 Max | Windows NUC at ~1 it/s (estimated) |
+|---|---|---|
+| 01 blazed grating | 7 s | ~1.5 min |
+| 02 lamellar grating | 5 s | ~1 min |
+| 03 blazed-grating harmonics | 13 s | ~2.5 min |
+| 04 arbitrary (AFM) profile | 1 min | ~12 min |
+| 05 monochromator throughput | 18 s | ~3.5 min |
+| 06 lamellar depth and duty-cycle sweep | 1.7 min | ~20 min |
+| 07 speed test | 30 s | ~5 min |
+
+The M2 Max times were measured with Octave 10.3.0. The NUC column scales
+them by the ~12× difference in blazed-grating speed, so treat it as a rough
+guide.
+[Example 07](https://github.com/ALS-X-Ray-optics/xReticolo/blob/main/examples/example_07_speed_test.ipynb)
+runs the speed test with live progress bars, compares your computer with
+these two, and shows how solve time grows with the number of layers and
+Fourier orders, which is where `efficiency_profile` spends its time.
 
 ## Example: a blazed grating and its harmonics
 
@@ -116,6 +192,80 @@ for i, E_eV in enumerate(Es_eV):
 
 The +2 order reaches about 30% of the +1 order's efficiency at 200 eV; the
 +3 order stays below 6%. The 93 calculations take under ten seconds.
+
+## Arbitrary groove profiles
+
+Real grooves are never ideal sawtooths or rectangles. `xr.efficiency_profile`
+takes any measured or modeled profile, e.g. an AFM trace, as one period of
+positions and heights
+([full notebook](https://github.com/ALS-X-Ray-optics/xReticolo/blob/main/examples/example_04_arbitrary_profile.ipynb)):
+
+```python
+import numpy as np
+import xreticolo as xr
+
+g_lpm = 200e3                         # 200 l/mm, period 5 um
+data = np.loadtxt("afm_profile.csv", delimiter=",", comments="#")
+x_m = data[:, 0] / g_lpm              # position: fraction of the period -> m
+y_m = data[:, 1] * 1e-9               # height: nm -> m
+
+eta = xr.efficiency_profile(x_m, y_m, g_lpm, E_eV=700,
+                            grazing_angle_rad=np.radians(2.8),
+                            material="Au", order=[-1, 0, 1, 2])
+```
+
+The profile is cut into horizontal slices (`n_layers`, default 100); in each,
+material fills wherever the profile is above the slice's mid-height, with
+interpolated edges and any number of material intervals per slice.
+`xr.profile_layers` returns the slices, to check them. Orders follow
+`efficiency_blazedx`: a profile rising with *x* is blazed for +1. Increase
+`n_layers` and `n_fourier` until the result stops changing. A staircase
+profile reproduces `efficiency_blazedx` and a rectangular one
+`efficiency_lamellarx` exactly.
+
+![+1 order efficiency vs photon energy for a measured AFM groove profile and an ideal 0.2 degree sawtooth](https://raw.githubusercontent.com/ALS-X-Ray-optics/xReticolo/main/docs/example_04_arbitrary_profile.png)
+
+## Monochromator geometry, mirrors and groove shapes
+
+A few helpers that need no Octave:
+
+- `xr.constant_deviation_trajectory(E_eV, g_lpm, deviation_rad)`: grating
+  angles of a plane-grating monochromator scanned at a fixed deviation angle
+  (exact; `xr.vls_trajectory` covers VLS gratings with a varying included
+  angle). Both return `(alpha, beta, theta)` from the grating normal.
+- `xr.mirror_reflectivity(material, E_eV, grazing_angle_rad, roughness_m=0)`:
+  thick-mirror reflectivity (Fresnel, Névot–Croce roughness), e.g. for a
+  pre-mirror; arguments broadcast like numpy arrays.
+- `xr.blazed_profile(g_lpm, blaze_angle_deg, antiblaze_angle_deg=90)`: one
+  period of a triangular groove for `xr.efficiency_profile`, e.g. to study
+  the anti-blaze (back-wall) angle.
+
+For example, the throughput of a pre-mirror and a blazed grating with a 3°
+anti-blaze angle, along a 6° constant-deviation scan:
+
+```python
+import numpy as np
+import xreticolo as xr
+
+g_lpm = 200e3
+Es_eV = np.linspace(250, 1200, 20)
+alpha, beta, theta = xr.constant_deviation_trajectory(Es_eV, g_lpm, np.radians(6))
+
+R_mirror = xr.mirror_reflectivity("Au", Es_eV, np.pi / 2 - theta)  # pre-mirror
+x_m, y_m = xr.blazed_profile(g_lpm, blaze_angle_deg=0.2, antiblaze_angle_deg=3)
+eta = np.array([xr.efficiency_profile(x_m, y_m, g_lpm, E, np.pi / 2 - a, "Au", 1)
+                for E, a in zip(Es_eV, alpha)])
+throughput = R_mirror * eta
+```
+
+For a VLS grating, the pre-mirror follows `np.pi / 2 - theta` from
+`xr.vls_trajectory`.
+[Example 05](https://github.com/ALS-X-Ray-optics/xReticolo/blob/main/examples/example_05_monochromator_throughput.ipynb)
+computes the monochromator's efficiency that way and plots the pre-mirror
+trajectory over the mirror's reflectivity map, to see where it crosses the
+critical angle and cuts off:
+
+![Pre-mirror trajectory over gold and carbon reflectivity maps (photon energy vs grazing angle), with the critical angle](https://raw.githubusercontent.com/ALS-X-Ray-optics/xReticolo/main/docs/example_05_reflectivity_map.png)
 
 ## What's bundled
 

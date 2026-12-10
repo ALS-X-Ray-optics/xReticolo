@@ -17,6 +17,8 @@ import subprocess
 import threading
 from pathlib import Path
 
+import numpy as np
+
 from . import materials
 from ._locate import OctaveError, OctaveNotFoundError, find_octave_cli
 
@@ -42,6 +44,12 @@ _READY_MARKER = "XRETICOLO_READY:"
 
 def _to_octave_literal(value):
     """Convert a Python value to an Octave/MATLAB literal for use in evaluated code."""
+    if isinstance(value, np.ndarray):
+        if value.ndim > 1:
+            raise TypeError("only scalars and 1-D arrays can be passed to Octave")
+        return _to_octave_literal(value.tolist())
+    if isinstance(value, np.generic):
+        return _to_octave_literal(value.item())
     if isinstance(value, str):
         return "'" + value.replace("'", "''") + "'"
     if isinstance(value, bool):

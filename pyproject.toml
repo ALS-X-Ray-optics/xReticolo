@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xreticolo"
-version = "0.2.1"
+version = "0.3.0"
 description = "Python bindings for Blazr/RETICOLO x-ray grating diffraction calculations, running on GNU Octave"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -32,7 +32,7 @@ Homepage = "https://github.com/ALS-X-Ray-optics/xReticolo"
 Repository = "https://github.com/ALS-X-Ray-optics/xReticolo"
 
 [project.optional-dependencies]
-examples = ["numpy", "matplotlib", "jupyter"]
+examples = ["numpy", "matplotlib", "jupyter", "tqdm", "ipywidgets"]
 test = ["pytest"]
 
 [tool.setuptools.packages.find]

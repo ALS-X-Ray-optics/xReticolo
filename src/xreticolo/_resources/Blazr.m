@@ -589,6 +589,150 @@ classdef Blazr < handle
             eta = ef.inc_top_reflected.efficiency{-order};
         end
 
+        function eta = efficiency_profile(x_m, y_m, g_lpm, E_eV, ...
+                grazing_angle_rad, material, order, n_layers, nn, pol)
+            % EFFICIENCY_PROFILE Diffraction efficiency of a grating with an
+            % arbitrary groove profile, e.g. measured by AFM.
+            %
+            %   eta = Blazr.efficiency_profile(x_m, y_m, g_lpm, E_eV, ...
+            %            grazing_angle_rad, material, order, n_layers, nn, pol)
+            %
+            % x_m, y_m  one period of the groove profile [m]: positions
+            %           (non-decreasing; a repeated x makes a vertical wall)
+            %           and heights. The period is 1/g_lpm; the profile is
+            %           closed back to its first point at x_m(1) + 1/g_lpm.
+            % order     diffraction order(s), with the sign convention of
+            %           efficiency_blazedx: a profile that rises with x is
+            %           blazed for +1. A vector gives one efficiency each.
+            % n_layers  number of slices (default 100)
+            % nn        number of Fourier orders, -nn..nn (default 20)
+            % pol       1 for TE, -1 for TM (default -1, as efficiency_blazedx)
+            %
+            % The profile is cut into n_layers slices of equal thickness. In
+            % each, material fills wherever the profile is above the slice's
+            % mid-height, with linearly interpolated edges and any number of
+            % material intervals per slice. A staircase profile therefore
+            % reproduces efficiency_blazedx, and a rectangular one
+            % efficiency_lamellarx, exactly.
+            %
+            % See also Blazr.profile_layers, Blazr.efficiency_blazedx
+            if nargin < 8 || isempty(n_layers), n_layers = 100; end
+            if nargin < 9 || isempty(nn), nn = 20; end
+            if nargin < 10 || isempty(pol), pol = -1; end
+
+            pitch_m = 1/g_lpm;
+            [layers, height_m] = Blazr.profile_layers(x_m, y_m, pitch_m, n_layers);
+
+            addpath(genpath('RETICOLO V7'))
+            retio
+
+            p_nm = pitch_m*1e9;
+            lambda_nm = Blazr.h*Blazr.c/Blazr.eV/E_eV*1e9;
+            n_mat = Blazr.material_index(material, 1239/lambda_nm);
+
+            % textures: air on top, the slices from top to bottom, substrate
+            textures = cell(1, n_layers+2);
+            textures{1} = 1;
+            textures{n_layers+2} = n_mat;
+            for j = 1:n_layers
+                layer = layers{n_layers-j+1};  % layers{} is bottom first
+                indices = 1 + layer.filled*(n_mat-1);
+                if numel(layer.edges_m) == 1
+                    textures{j+1} = indices;  % homogeneous slice
+                else
+                    % RETICOLO: discontinuities, then the index left of each
+                    textures{j+1} = {layer.edges_m*1e9, indices};
+                end
+            end
+            th_nm = height_m*1e9/n_layers;
+            profile = {[0, th_nm*ones(1,n_layers), 0], [1, 2:(n_layers+1), n_layers+2]};
+
+            parm = res0(pol);
+            parm.res1.trace = 0;
+            beta0 = sin(pi/2-grazing_angle_rad);
+            aa = res1(lambda_nm, p_nm, textures, nn, beta0, parm);
+            ef = res2(aa, profile, parm);
+
+            eta = zeros(size(order));
+            for i_o = 1:numel(order)
+                e = ef.inc_top_reflected.efficiency{-order(i_o)};
+                if isempty(e)
+                    e = 0;  % order does not propagate
+                end
+                eta(i_o) = e;
+            end
+
+            retio
+        end
+
+        function [layers, height_m] = profile_layers(x_m, y_m, pitch_m, n_layers)
+            % PROFILE_LAYERS Slice one period of a groove profile into layers.
+            %
+            %   [layers, height_m] = Blazr.profile_layers(x_m, y_m, pitch_m, n_layers)
+            %
+            % layers{k}, k = 1 (bottom) .. n_layers (top), has fields
+            %   edges_m  right ends of the slice's segments, in (0, pitch_m],
+            %            the last one being pitch_m
+            %   filled   true where the segment ending at edges_m is material
+            % height_m   peak-to-valley height; each slice is height_m/n_layers
+            %
+            % See also Blazr.efficiency_profile
+            x = x_m(:).';
+            y = y_m(:).';
+            if numel(x) ~= numel(y) || numel(x) < 2
+                error('Blazr:profile', ...
+                    'x_m and y_m must be vectors of the same length, with at least 2 points');
+            end
+            if any(~isfinite(x)) || any(~isfinite(y))
+                error('Blazr:profile', 'x_m and y_m must not contain NaN or Inf');
+            end
+            if any(diff(x) < 0)
+                error('Blazr:profile', 'x_m must be non-decreasing (one period, left to right)');
+            end
+            if n_layers < 1 || n_layers ~= round(n_layers)
+                error('Blazr:profile', 'n_layers must be a positive integer');
+            end
+
+            tol = 1e-9*pitch_m;
+            x = x - x(1);
+            if x(end) > pitch_m + tol
+                error('Blazr:profile', ...
+                    ['the profile spans %.6g m, more than one period (1/g_lpm = %.6g m): ' ...
+                    'give a single period'], x(end), pitch_m);
+            end
+            x(end) = min(x(end), pitch_m);
+            % close the period: back to the first point (a vertical wall if
+            % the profile already reaches the end of the period)
+            x(end+1) = pitch_m;
+            y(end+1) = y(1);
+
+            y = y - min(y);
+            height_m = max(y);
+
+            layers = cell(1, n_layers);
+            for k = 1:n_layers
+                s = y - (k-0.5)*height_m/n_layers;
+                above = s > 0;
+                i_c = find(above(1:end-1) ~= above(2:end));
+                % linearly interpolated crossings (a vertical wall gives its x)
+                x_c = x(i_c) + (x(i_c+1)-x(i_c)).*s(i_c)./(s(i_c)-s(i_c+1));
+                edges = [x_c, pitch_m];
+                filled = mod(above(1) + (0:numel(x_c)), 2) == 1;
+
+                % drop zero-width segments, then merge equal neighbours
+                starts = [0, edges(1:end-1)];
+                keep = (edges - starts) > tol;
+                edges = edges(keep);
+                filled = filled(keep);
+                same = [filled(1:end-1) == filled(2:end), false];
+                edges(same) = [];
+                filled(same) = [];
+                edges(end) = pitch_m;
+
+                layers{k} = struct('edges_m', edges, 'filled', filled);
+            end
+        end
+
         function eta = efficiency_blazed_higher_flipped(pitch_m, ...
                 thickness_m, wavelength_m, grazing_angle_rad, material, order)
             % EFFICIENCY_BLAZED Diffraction efficiency of a blazed grating.
