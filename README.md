@@ -5,6 +5,10 @@ tool built on top of [RETICOLO](https://zenodo.org/records/14631951) (RCWA
 solver by J.P. Hugonin and P. Lalanne). Calculations run in
 [GNU Octave](https://octave.org/) — no MATLAB license required.
 
+xReticolo is introduced, with worked examples, in
+[Islegen-Wojdyla *et al.*, Proc. SPIE (2026)](https://doi.org/10.1117/12.3118611)
+— see [Citing](#citing).
+
 ## Requirements
 
 - Python >= 3.9
@@ -67,6 +71,20 @@ gratings, efficiency vs. photon energy).
   [arXiv:2101.00901](https://arxiv.org/abs/2101.00901) and
   [zenodo.org/records/14631951](https://zenodo.org/records/14631951).
   If you use this package for published work, please cite that paper.
+
+## Citing
+
+If you use xReticolo in published work, please cite:
+
+> A. Islegen-Wojdyla, K. H. Chan, M. Bergeret, C. Huschke, E. M. Gullikson,
+> D. Voronov, S. Park, F. Riminucci, H. A. Padmore, K. A. Goldberg,
+> "Adaptive trajectories for variable-included angle monochromator with
+> variable line spacing gratings, and computation of diffraction efficiency
+> using Reticolo," *Advances in Computational Methods for X-Ray Optics VII*,
+> Proc. SPIE (2026). https://doi.org/10.1117/12.3118611
+
+and, for the underlying RCWA solver, RETICOLO
+([arXiv:2101.00901](https://arxiv.org/abs/2101.00901)).
 
 ## Development
 
