@@ -25,6 +25,53 @@ classdef Blazr < handle
     
     methods(Static)
         
+        % material optical constants
+        function set_material(name, E_eV, n_real, n_imag)
+            % SET_MATERIAL Register the index table of a material.
+            %
+            %   Blazr.set_material(name, E_eV, n_real, n_imag)
+            %
+            % n = n_real + 1i*n_imag is the x-ray index 1 - delta - 1i*beta
+            % tabulated at photon energies E_eV. xreticolo computes it (Henke
+            % tables, via periodictable) and registers it automatically.
+            %
+            % See also Blazr.material_index
+            tab.E_eV = E_eV(:);
+            tab.n_c = n_real(:) + 1i*n_imag(:);
+            Blazr.material_registry('set', name, tab);
+        end
+
+        function n = material_index(material, E_eV)
+            % MATERIAL_INDEX Complex index of a registered material at E_eV,
+            % in RETICOLO's convention: 1 - delta + 1i*beta.
+            %
+            %   n = Blazr.material_index(material, E_eV)
+            %
+            % See also Blazr.set_material
+            tab = Blazr.material_registry('get', material);
+            n = conj(interp1(tab.E_eV, tab.n_c, E_eV));
+        end
+
+        function tab = material_registry(action, name, tab)
+            % MATERIAL_REGISTRY Storage behind set_material/material_index.
+            persistent registry
+            if isempty(registry)
+                registry = containers.Map();
+            end
+            switch action
+                case 'set'
+                    registry(name) = tab;
+                case 'get'
+                    if ~isKey(registry, name)
+                        error('Blazr:unknownMaterial', ...
+                            ['unknown material ''%s'': register its index with ' ...
+                            'Blazr.set_material first (xreticolo does this for ' ...
+                            'any valid formula, e.g. ''Au'' or ''SiO2@2.2'')'], name);
+                    end
+                    tab = registry(name);
+            end
+        end
+
         % beam size
         function [alphas_rad, betas_rad, thetas_rad] = vls_trajectory(Es_eV, E0_eV, g_lpm, p_m, q_m, c)
         % VLS_TRAJECTORY
@@ -150,20 +197,6 @@ classdef Blazr < handle
             % number of Fourier orders
             nn = 10;
             
-            if strcmp(material,'Rh')
-                load('n_rh.mat','E_eV','n_c')
-            elseif strcmp(material,'Au')
-                load('n_gold.mat','E_eV','n_c')
-            elseif strcmp(material,'Ni')
-                load('n_ni.mat','E_eV','n_c')
-            elseif strcmp(material,'SiC')
-                load('n_sic.mat','E_eV','n_c')
-            elseif strcmp(material,'C')
-                load('n_C.mat','E_eV','n_c')
-            else
-                load('n_gold.mat','E_eV','n_c')
-                warning('wrong material name, using Gold')
-            end
             
             addpath(genpath('RETICOLO V7'))
             retio
@@ -185,7 +218,7 @@ classdef Blazr < handle
             
             % complex index of gold
             %n_au = 1-2.1062E-03+1i*1.0306E-03;
-            n_au = conj(interp1(E_eV, n_c, 1239/lambda_nm));
+            n_au = Blazr.material_index(material, 1239/lambda_nm);
             
             % description of textures
             textures{1} = 1; % top medium
@@ -225,20 +258,6 @@ classdef Blazr < handle
             % number of Fourier orders
             nn = 10;
             
-            if strcmp(material,'Rh')
-                load('material_data/n_rh.mat','E_eV','n_c')
-            elseif strcmp(material,'Au')
-                load('material_data/n_gold.mat','E_eV','n_c')
-            elseif strcmp(material,'Ni')
-                load('material_data/n_ni.mat','E_eV','n_c')
-            elseif strcmp(material,'SiC')
-                load('material_data/n_sic.mat','E_eV','n_c')
-            elseif strcmp(material,'C')
-                load('material_data/n_C.mat','E_eV','n_c')
-            else
-                load('material_data/n_gold.mat','E_eV','n_c')
-                warning('wrong material name, using Gold')
-            end
             
             addpath(genpath('RETICOLO V7'))
             retio
@@ -260,7 +279,7 @@ classdef Blazr < handle
             
             % complex index of gold
             %n_au = 1-2.1062E-03+1i*1.0306E-03;
-            n_au = conj(interp1(E_eV, n_c, 1239/lambda_nm));
+            n_au = Blazr.material_index(material, 1239/lambda_nm);
             
             % description of textures
             textures{1} = 1; % top medium
@@ -310,18 +329,6 @@ classdef Blazr < handle
             % number of Fourier orders
             nn = 10;
             
-            if strcmp(material,'Rh')
-                load('material_data/n_rh.mat','E_eV','n_c')
-            elseif strcmp(material,'Au')
-                load('material_data/n_gold.mat','E_eV','n_c')
-            elseif strcmp(material,'Ni')
-                load('material_data/n_ni.mat','E_eV','n_c')
-            elseif strcmp(material,'SiC')
-                load('material_data/n_sic.mat','E_eV','n_c')
-            else
-                load('material_data/n_gold.mat','E_eV','n_c')
-                warning('wrong material name, using Gold')
-            end
             
             addpath(genpath('RETICOLO V7'))
             retio
@@ -343,7 +350,7 @@ classdef Blazr < handle
             
             % complex index of gold
             %n_au = 1-2.1062E-03+1i*1.0306E-03;
-            n_au = conj(interp1(E_eV, n_c, 1239/lambda_nm));
+            n_au = Blazr.material_index(material, 1239/lambda_nm);
             
             % description of textures
             textures{1} = 1; % top medium
@@ -386,18 +393,6 @@ classdef Blazr < handle
             pitch_m = 1/g_lpm;
             wavelength_m = Blazr.h*Blazr.c/Blazr.eV./E_eV;
 
-            if strcmp(material,'Rh')
-                load('material_data/n_rh.mat','E_eV','n_c')
-            elseif strcmp(material,'Au')
-                load('material_data/n_gold.mat','E_eV','n_c')
-            elseif strcmp(material,'Ni')
-                load('material_data/n_ni.mat','E_eV','n_c')
-            elseif strcmp(material,'SiC')
-                load('material_data/n_sic.mat','E_eV','n_c')
-            else
-                load('material_data/n_gold.mat','E_eV','n_c')
-                warning('wrong material name, using Gold')
-            end
 
             addpath(genpath('RETICOLO V7'))
             retio
@@ -419,7 +414,7 @@ classdef Blazr < handle
 
             % complex index of gold
             %n_au = 1-2.1062E-03+1i*1.0306E-03;
-            n_au = conj(interp1(E_eV, n_c, 1239/lambda_nm));
+            n_au = Blazr.material_index(material, 1239/lambda_nm);
 
             % description of textures
             textures{1} = 1; % top medium
@@ -457,21 +452,6 @@ classdef Blazr < handle
             
             % number of Fourier orders
             nn = 10;
-            % material
-            if strcmp(material,'Rh')
-                load('material_data/n_rh.mat','E_eV','n_c')
-            elseif strcmp(material,'Au')
-                load('material_data/n_gold.mat','E_eV','n_c')
-            elseif strcmp(material,'Ni')
-                load('material_data/n_ni.mat','E_eV','n_c')
-            elseif strcmp(material,'SiC')
-                load('material_data/n_sic.mat','E_eV','n_c')
-            elseif strcmp(material,'C')
-                load('material_data/n_C.mat','E_eV','n_c')
-            else
-                load('material_data/n_gold.mat','E_eV','n_c')
-                warning('wrong material name, using Gold')
-            end
             
             % number of blazed layers
             N_blaze_layers = 20;
@@ -495,7 +475,7 @@ classdef Blazr < handle
             lambda_nm = wavelength_m*1e9;
             
             % complex index of gold
-            n_mat = conj(interp1(E_eV, n_c, 1239/lambda_nm));
+            n_mat = Blazr.material_index(material, 1239/lambda_nm);
             %n_mat = 1-2.1062E-03+1i*1.0306E-03;
             
             textures = cell(1,N_blaze_layers+2);
@@ -547,21 +527,6 @@ classdef Blazr < handle
             
             % number of Fourier orders
             nn = 10;
-            % material
-            if strcmp(material,'Rh')
-                load('material_data/n_rh.mat','E_eV','n_c')
-            elseif strcmp(material,'Au')
-                load('material_data/n_gold.mat','E_eV','n_c')
-            elseif strcmp(material,'Ni')
-                load('material_data/n_ni.mat','E_eV','n_c')
-            elseif strcmp(material,'SiC')
-                load('material_data/n_sic.mat','E_eV','n_c')
-            elseif strcmp(material,'C')
-                load('material_data/n_C.mat','E_eV','n_c')
-            else
-                load('material_data/n_gold.mat','E_eV','n_c')
-                warning('wrong material name, using Gold')
-            end
             
             % number of blazed layers
             N_blaze_layers = 20;
@@ -588,7 +553,7 @@ classdef Blazr < handle
             lambda_nm = wavelength_m*1e9;
             
             % complex index of gold
-            n_mat = conj(interp1(E_eV, n_c, 1239/lambda_nm));
+            n_mat = Blazr.material_index(material, 1239/lambda_nm);
             %n_mat = 1-2.1062E-03+1i*1.0306E-03;
             
             textures = cell(1,N_blaze_layers+2);
@@ -640,21 +605,6 @@ classdef Blazr < handle
             
             % number of Fourier orders
             nn = 10;
-            % material
-            if strcmp(material,'Rh')
-                load('n_rh.mat','E_eV','n_c')
-            elseif strcmp(material,'Au')
-                load('n_gold.mat','E_eV','n_c')
-            elseif strcmp(material,'Ni')
-                load('n_ni.mat','E_eV','n_c')
-            elseif strcmp(material,'SiC')
-                load('n_sic.mat','E_eV','n_c')
-            elseif strcmp(material,'C')
-                load('n_C.mat','E_eV','n_c')
-            else
-                load('n_gold.mat','E_eV','n_c')
-                warning('wrong material name, using Gold')
-            end
             
             % number of blazed layers
             N_blaze_layers = 20;
@@ -678,7 +628,7 @@ classdef Blazr < handle
             lambda_nm = wavelength_m*1e9;
             
             % complex index of gold
-            n_mat = conj(interp1(E_eV, n_c, 1239/lambda_nm));
+            n_mat = Blazr.material_index(material, 1239/lambda_nm);
             %n_mat = 1-2.1062E-03+1i*1.0306E-03;
             
             textures = cell(1,N_blaze_layers+2);
@@ -721,19 +671,6 @@ classdef Blazr < handle
             retio
             % number of Fourier orders
             nn = 20;
-            % material
-            if strcmp(material,'Rh')
-                load('n_rh.mat','E_eV','n_c')
-            elseif strcmp(material,'Au')
-                load('n_gold.mat','E_eV','n_c')
-            elseif strcmp(material,'Ni')
-                load('n_ni.mat','E_eV','n_c')
-            elseif strcmp(material,'SiC')
-                load('n_sic.mat','E_eV','n_c')
-            else
-                load('n_gold.mat','E_eV','n_c')
-                warning('wrong material name, using Gold')
-            end
 
             % number of blazed layers
             N_blaze_layers = 100;
@@ -757,7 +694,7 @@ classdef Blazr < handle
             lambda_nm = wavelength_m*1e9;
 
             % complex index of gold
-            n_mat = conj(interp1(E_eV, n_c, 1239/lambda_nm));
+            n_mat = Blazr.material_index(material, 1239/lambda_nm);
 
             textures = cell(1,N_blaze_layers+2);
 

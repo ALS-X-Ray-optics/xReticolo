@@ -40,3 +40,22 @@ def test_call_generic_matches_convenience_wrapper():
     )
     convenience = xr.efficiency_blazedx(287.44e3, 0.40, 806, 1.4, "Au", 1)
     assert direct == convenience
+
+
+def test_index_of_refraction_matches_henke_gold():
+    # CXRO/Henke export for Au at 19.3 g/cm^3 (the table xreticolo used to
+    # bundle), linearly interpolated to 806 eV
+    n = xr.index_of_refraction("Au", 806)
+    assert 1 - n.real == pytest.approx(2.82484e-3, rel=1e-3)
+    assert -n.imag == pytest.approx(1.80544e-3, rel=1e-3)
+
+
+def test_any_formula_works_as_material():
+    eta_sio2 = xr.efficiency_blazedx(287.44e3, 0.40, 806, 1.545, "SiO2@2.2", 1)
+    eta_au = xr.efficiency_blazedx(287.44e3, 0.40, 806, 1.545, "Au", 1)
+    assert 0 < eta_sio2 < eta_au < 1
+
+
+def test_unknown_material_is_an_error():
+    with pytest.raises(xr.OctaveError, match="unknown material"):
+        xr.efficiency_blazedx(287.44e3, 0.40, 806, 1.545, "Unobtainium", 1)

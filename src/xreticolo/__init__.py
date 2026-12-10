@@ -2,12 +2,15 @@
 
 Wraps Blazr.m's static methods, running under GNU Octave (no MATLAB license
 required). Bundles the RETICOLO RCWA solver (Hugonin & Lalanne, CC-BY-4.0)
-and a handful of tabulated material optical constants.
+material optical constants are computed on the fly from Henke tables (via
+periodictable), so any element or compound works.
 
     import xreticolo as xr
 
     eta = xr.call("efficiency_lamellar", pitch_m, thickness_m, wavelength_m,
                    grazing_angle_rad, "Au")
+
+    n = xr.index_of_refraction("SiO2@2.2", 806)   # 1 - delta - i*beta
 
     alpha_rad, beta_rad, theta_rad = xr.vls_trajectory(
         E_eV, E0_eV, g_lpm, p_m, q_m, cff
@@ -18,8 +21,9 @@ functions are thin, tested convenience wrappers around the ones used most.
 """
 
 from ._octave import OctaveError, OctaveSession, call
+from .materials import index_of_refraction
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 
 def vls_trajectory(E_eV, E0_eV, g_lpm, p_m, q_m, cff):
@@ -47,6 +51,7 @@ __all__ = [
     "call",
     "OctaveError",
     "OctaveSession",
+    "index_of_refraction",
     "vls_trajectory",
     "efficiency_blazedx",
     "efficiency_lamellarx",

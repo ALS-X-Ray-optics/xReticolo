@@ -15,10 +15,11 @@ import subprocess
 import threading
 from pathlib import Path
 
+from . import materials
+
 _PACKAGE_DIR = Path(__file__).resolve().parent
 _RESOURCES_DIR = _PACKAGE_DIR / "_resources"
 _ENGINE_DIR = _RESOURCES_DIR / "RETICOLO V7"
-_MATERIAL_DIR = _RESOURCES_DIR / "material_data"
 
 # RETICOLO is old MATLAB code (French comments, & instead of &&, etc.);
 # these warnings are cosmetic noise, not real problems.
@@ -32,7 +33,6 @@ warning('off','Octave:data-file-in-path');
 
 _SETUP_PATH = f"""
 addpath('{_RESOURCES_DIR}');
-addpath('{_MATERIAL_DIR}');
 addpath(genpath('{_ENGINE_DIR}'));
 """
 
@@ -57,11 +57,21 @@ def _to_octave_literal(value):
     raise TypeError(f"unsupported argument type for Octave call: {type(value)!r}")
 
 
-def _build_call_code(method, args, nargout):
+def _build_set_material_code(material):
+    E_eV, n = materials.index_table(material)
+    return (
+        f"Blazr.set_material({_to_octave_literal(material)}, "
+        f"{_to_octave_literal(E_eV.tolist())}, "
+        f"{_to_octave_literal(n.real.tolist())}, "
+        f"{_to_octave_literal(n.imag.tolist())});\n"
+    )
+
+
+def _build_call_code(method, args, nargout, setup_code=""):
     arg_list = ", ".join(_to_octave_literal(a) for a in args)
     return f"""
 try
-  call_args = {{{arg_list}}};
+{setup_code}  call_args = {{{arg_list}}};
   outs = cell(1, {nargout});
   [outs{{:}}] = Blazr.{method}(call_args{{:}});
   result = struct();
@@ -105,6 +115,8 @@ class OctaveSession:
         )
         self._proc.stdin.write(_SUPPRESS_WARNINGS + _SETUP_PATH)
         self._proc.stdin.flush()
+        # materials whose index table has been sent to this process
+        self._registered_materials = set()
 
     def is_alive(self):
         return self._proc.poll() is None
@@ -114,7 +126,18 @@ class OctaveSession:
             if not self.is_alive():
                 raise OctaveError("octave process is no longer running")
 
-            self._proc.stdin.write(_build_call_code(method, args, nargout))
+            # Any string argument naming a material (e.g. "Au", "SiO2@2.2")
+            # gets its index table computed and registered with Blazr.m
+            # first, once per process.
+            new_materials = {
+                a for a in args
+                if isinstance(a, str)
+                and a not in self._registered_materials
+                and materials.is_material(a)
+            }
+            setup_code = "".join(_build_set_material_code(m) for m in sorted(new_materials))
+
+            self._proc.stdin.write(_build_call_code(method, args, nargout, setup_code))
             self._proc.stdin.flush()
 
             while True:
@@ -128,6 +151,7 @@ class OctaveSession:
                     raise OctaveError(f"Blazr.{method} failed in Octave: {error}")
                 if line.startswith(_RESULT_MARKER):
                     payload = line[len(_RESULT_MARKER):]
+                    self._registered_materials |= new_materials
                     values = json.loads(payload)
                     outputs = [values[f"out{i}"] for i in range(1, nargout + 1)]
                     return outputs[0] if nargout == 1 else tuple(outputs)

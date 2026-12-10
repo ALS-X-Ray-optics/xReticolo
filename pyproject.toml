@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xreticolo"
-version = "0.1.1"
+version = "0.2.0"
 description = "Python bindings for Blazr/RETICOLO x-ray grating diffraction calculations, running on GNU Octave"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -20,6 +20,11 @@ classifiers = [
     "Operating System :: OS Independent",
     "Topic :: Scientific/Engineering :: Physics",
     "Intended Audience :: Science/Research",
+]
+
+dependencies = [
+    "numpy",
+    "periodictable>=1.6",
 ]
 
 [project.urls]

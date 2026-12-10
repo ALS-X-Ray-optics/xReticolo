@@ -41,6 +41,21 @@ eta = xr.call("efficiency_lamellar", pitch_m, thickness_m, wavelength_m,
               grazing_angle_rad, "Au")
 ```
 
+## Materials
+
+The `material` argument is any chemical formula, optionally with a density
+in g/cm³: `"Au"`, `"Ni"`, `"Pt"`, `"B4C@2.52"`, `"SiO2@2.2"`. Elements
+default to their tabulated density; `"SiC"` defaults to 2.9 g/cm³.
+
+Optical constants are computed on the fly from the Henke atomic scattering
+factors (10 eV – 30 keV, via [periodictable](https://github.com/python-periodictable/periodictable))
+and handed to `Blazr.m` automatically, so any formula works with `xr.call()`
+too. The index itself is available directly:
+
+```python
+xr.index_of_refraction("Au", 806)   # 1 - delta - i*beta
+```
+
 See [`examples/`](examples/) for full worked notebooks (blazed and lamellar
 gratings, efficiency vs. photon energy).
 
@@ -52,8 +67,6 @@ gratings, efficiency vs. photon energy).
   [arXiv:2101.00901](https://arxiv.org/abs/2101.00901) and
   [zenodo.org/records/14631951](https://zenodo.org/records/14631951).
   If you use this package for published work, please cite that paper.
-- A handful of tabulated optical constants (Au, Ni, Rh, SiC, C) used by
-  `Blazr.m`'s efficiency functions.
 
 ## Development
 
