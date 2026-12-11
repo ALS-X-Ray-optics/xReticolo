@@ -27,6 +27,9 @@ dependencies = [
     "periodictable>=1.6",
 ]
 
+[project.scripts]
+xreticolo-serve = "xreticolo.server:main"
+
 [project.urls]
 Homepage = "https://github.com/ALS-X-Ray-optics/xReticolo"
 Repository = "https://github.com/ALS-X-Ray-optics/xReticolo"

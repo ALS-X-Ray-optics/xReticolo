@@ -25,7 +25,9 @@ import numpy as np
 from ._locate import OctaveNotFoundError, find_octave_cli
 from ._octave import OctaveError, OctaveSession, call
 from ._slicing import coated_slices
-from .gratings import blazed_profile, constant_deviation_trajectory, vls_trajectory
+from .gratings import (blazed_profile, constant_deviation_trajectory, fixed_cff_trajectory,
+                       vls_trajectory)
+from .server import serve
 from .benchmark import speed_test
 from .export import read_efficiency_csv, save_efficiency_csv
 from .materials import _HC_EV_M, index_of_refraction, mirror_reflectivity
@@ -205,6 +207,8 @@ __all__ = [
     "constant_deviation_trajectory",
     "blazed_profile",
     "vls_trajectory",
+    "fixed_cff_trajectory",
+    "serve",
     "efficiency_blazedx",
     "efficiency_lamellarx",
     "efficiency_profile",

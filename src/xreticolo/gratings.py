@@ -82,6 +82,35 @@ def constant_deviation_trajectory(E_eV, g_lpm, deviation_rad, order=1):
     return alpha_rad, beta_rad, theta_rad
 
 
+def fixed_cff_trajectory(E_eV, g_lpm, cff, order=1):
+    """Grating angles for a plane grating monochromator at a fixed cff.
+
+    cff = cos(beta)/cos(alpha) is held constant while scanning, e.g. a PGM
+    in collimated light. Exact solution of the grating equation
+    sin(alpha) + sin(beta) = order*lambda*g with that constraint (the
+    angles vls_trajectory gives at its design energy).
+
+    Returns (alpha_rad, beta_rad, theta_rad) with the conventions of
+    vls_trajectory: angles from the grating normal, beta negative, theta the
+    half included angle. The grazing incidence angle is pi/2 - alpha.
+    Floats for a scalar energy, arrays otherwise; NaN where an energy has no
+    solution.
+    """
+    if cff <= 0 or cff == 1:
+        raise ValueError("cff must be positive and not 1")
+    E = np.asarray(E_eV, dtype=float)
+    k = order * g_lpm * _HC_EV_M / E
+    c2 = cff**2
+    with np.errstate(invalid="ignore"):
+        x = (-2 * k + np.sqrt((2 * k) ** 2 - 4 * (c2 - 1) * (1 - k**2 - c2))) / (2 * (c2 - 1))
+        alpha_rad = np.arcsin(x)
+        beta_rad = -np.arcsin(x - k)
+    theta_rad = (alpha_rad - beta_rad) / 2
+    if alpha_rad.ndim == 0:
+        return float(alpha_rad), float(beta_rad), float(theta_rad)
+    return alpha_rad, beta_rad, theta_rad
+
+
 def blazed_profile(g_lpm, blaze_angle_deg, antiblaze_angle_deg=90.0):
     """One period of a triangular (blazed) groove, for efficiency_profile.
 

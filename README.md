@@ -103,6 +103,39 @@ type=blazed,g_lpm=287440.0,blaze_deg=0.4,E0_eV=806,cff=1.577,xreticolo=0.3.0,col
 ...
 ```
 
+### From a spreadsheet
+
+`xreticolo-serve` (or `xr.serve()` from Python) starts a small web server on
+this computer that answers efficiency queries, so a spreadsheet can fetch them
+with `WEBSERVICE`:
+
+```text
+=NUMBERVALUE(WEBSERVICE("http://127.0.0.1:8765/blazed?g_lpm=1200e3&blaze_deg=1&E_eV="&A2&"&cff=2&material=Au"), ".")
+```
+
+Put energies in column A and fill the formula down. Each answer is plain text,
+one number per energy; `NUMBERVALUE(..., ".")` turns it into a number whatever
+the spreadsheet's decimal separator. Open <http://127.0.0.1:8765/> in a browser
+for all endpoints: `/blazed`, `/lamellar`, `/mirror` and `/angles`. The angle
+on the grating is given as `grazing_deg`, `deviation_deg` (plane grating,
+constant deviation), `cff` (plane grating, fixed cff) or `cff` with `E0_eV`,
+`p_m` and `q_m` (VLS grating). `E_eV` also takes a comma-separated list, and
+`&format=csv` adds a header and an energy column.
+
+[`examples/example_03_harmonics.xlsx`](https://github.com/ALS-X-Ray-optics/xReticolo/blob/main/examples/example_03_harmonics.xlsx)
+is example 03 as a workbook, from 50 to 1600 eV: its "Live" sheet fetches the
+three orders from the server (`order=2` at `2E` uses the grating angle for
+`E`), and its "Computed values" sheet holds the same results as plain
+numbers with a chart, for spreadsheets without `WEBSERVICE`.
+
+The server listens on 127.0.0.1 only, has no password, computes one query at a
+time and remembers answers, so recalculating a sheet is instant. Wrong
+parameters give `#VALUE!`; open the same URL in a browser to read why.
+
+`WEBSERVICE` is available in Excel for Windows and LibreOffice Calc. Excel for Mac
+and Excel on the web do not have it, and Google Sheets cannot reach a server
+on your own computer: its `IMPORTDATA` runs on Google's machines.
+
 ## Materials
 
 The `material` argument is any chemical formula, optionally with a density
@@ -235,7 +268,8 @@ A few helpers that need no Octave:
 - `xr.constant_deviation_trajectory(E_eV, g_lpm, deviation_rad)`: grating
   angles of a plane-grating monochromator scanned at a fixed deviation angle
   (exact; `xr.vls_trajectory` covers VLS gratings with a varying included
-  angle). Both return `(alpha, beta, theta)` from the grating normal.
+  angle; `xr.fixed_cff_trajectory(E_eV, g_lpm, cff)` a plane grating at a
+  fixed cff). All return `(alpha, beta, theta)` from the grating normal.
 - `xr.mirror_reflectivity(material, E_eV, grazing_angle_rad, roughness_m=0)`:
   thick-mirror reflectivity (Fresnel, Névot–Croce roughness), e.g. for a
   pre-mirror; arguments broadcast like numpy arrays.
