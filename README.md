@@ -113,12 +113,12 @@ type=blazed,g_lpm=287440.0,blaze_deg=0.4,E0_eV=806,cff=1.577,xreticolo=0.3.0,col
 
 `xreticolo-serve` starts a small web server on your computer that answers
 efficiency queries, and spreadsheet cells fetch the answers with
-`WEBSERVICE`. It is not in the PyPI release yet: install from GitHub.
+`WEBSERVICE`.
 
-1. Install, in the Python environment where xreticolo runs:
+1. Install xreticolo 0.5.0 or later, which includes the server:
 
    ```bash
-   pip install git+https://github.com/ALS-X-Ray-optics/xReticolo
+   pip install --upgrade xreticolo
    ```
 
 2. Start the server and leave the terminal open (Ctrl+C stops it):

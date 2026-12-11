@@ -33,7 +33,7 @@ from .export import read_efficiency_csv, save_efficiency_csv
 from .materials import _HC_EV_M, index_of_refraction, mirror_reflectivity
 from .multilayers import _index, _normalise_layers, multilayer_reflectivity, periodic_multilayer
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 
 def efficiency_blazedx(g_lpm, blazed_angle_deg, E_eV, grazing_angle_rad, material, order):
