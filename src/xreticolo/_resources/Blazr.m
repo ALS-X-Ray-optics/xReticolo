@@ -14,9 +14,9 @@ classdef Blazr < handle
     
     properties (Constant)
         c   = 299792458         % speed of light [m/s]
-        h   = 6.626070040*1e-34 % Planck constanct [J.s]
-        eV  = 1.6021766208*1e-19% elementaty charge x 1V [J.s]
-        Ag  = 6.0221408571e23   % Avogadro number [mol-1]
+        h   = 6.62607015e-34    % Planck constant [J.s] (exact, SI 2019)
+        eV  = 1.602176634e-19   % elementary charge x 1 V [J] (exact, SI 2019)
+        Ag  = 6.02214076e23     % Avogadro number [mol-1] (exact, SI 2019)
         deg = 180/pi            % degree/rad conversion
         sigma_fhwm = 1/(2*sqrt(2*log(2))); % gaussian fwhm to variance
         in_m = 25.4e-3          % inch to meter conversion
@@ -131,7 +131,7 @@ classdef Blazr < handle
             m = 1;
             
             % Energies
-            Es_eV = 1.2398e-06./lambdas_m;
+            Es_eV = Blazr.h*Blazr.c/Blazr.eV./lambdas_m;
             
             beta0 = @(alpha_rad) asin(m*lambda0_m*k0-sin(alpha_rad));
             fun0 = @(alpha_rad) sin(alpha_rad) + sin(-acos(c*cos(alpha_rad))) - m*lambda0_m*k0;
@@ -218,7 +218,7 @@ classdef Blazr < handle
             
             % complex index of gold
             %n_au = 1-2.1062E-03+1i*1.0306E-03;
-            n_au = Blazr.material_index(material, 1239/lambda_nm);
+            n_au = Blazr.material_index(material, Blazr.h*Blazr.c/Blazr.eV/(lambda_nm*1e-9));
             
             % description of textures
             textures{1} = 1; % top medium
@@ -279,7 +279,7 @@ classdef Blazr < handle
             
             % complex index of gold
             %n_au = 1-2.1062E-03+1i*1.0306E-03;
-            n_au = Blazr.material_index(material, 1239/lambda_nm);
+            n_au = Blazr.material_index(material, Blazr.h*Blazr.c/Blazr.eV/(lambda_nm*1e-9));
             
             % description of textures
             textures{1} = 1; % top medium
@@ -350,7 +350,7 @@ classdef Blazr < handle
             
             % complex index of gold
             %n_au = 1-2.1062E-03+1i*1.0306E-03;
-            n_au = Blazr.material_index(material, 1239/lambda_nm);
+            n_au = Blazr.material_index(material, Blazr.h*Blazr.c/Blazr.eV/(lambda_nm*1e-9));
             
             % description of textures
             textures{1} = 1; % top medium
@@ -414,7 +414,7 @@ classdef Blazr < handle
 
             % complex index of gold
             %n_au = 1-2.1062E-03+1i*1.0306E-03;
-            n_au = Blazr.material_index(material, 1239/lambda_nm);
+            n_au = Blazr.material_index(material, Blazr.h*Blazr.c/Blazr.eV/(lambda_nm*1e-9));
 
             % description of textures
             textures{1} = 1; % top medium
@@ -475,7 +475,7 @@ classdef Blazr < handle
             lambda_nm = wavelength_m*1e9;
             
             % complex index of gold
-            n_mat = Blazr.material_index(material, 1239/lambda_nm);
+            n_mat = Blazr.material_index(material, Blazr.h*Blazr.c/Blazr.eV/(lambda_nm*1e-9));
             %n_mat = 1-2.1062E-03+1i*1.0306E-03;
             
             textures = cell(1,N_blaze_layers+2);
@@ -553,7 +553,7 @@ classdef Blazr < handle
             lambda_nm = wavelength_m*1e9;
             
             % complex index of gold
-            n_mat = Blazr.material_index(material, 1239/lambda_nm);
+            n_mat = Blazr.material_index(material, Blazr.h*Blazr.c/Blazr.eV/(lambda_nm*1e-9));
             %n_mat = 1-2.1062E-03+1i*1.0306E-03;
             
             textures = cell(1,N_blaze_layers+2);
@@ -628,7 +628,7 @@ classdef Blazr < handle
 
             p_nm = pitch_m*1e9;
             lambda_nm = Blazr.h*Blazr.c/Blazr.eV/E_eV*1e9;
-            n_mat = Blazr.material_index(material, 1239/lambda_nm);
+            n_mat = Blazr.material_index(material, Blazr.h*Blazr.c/Blazr.eV/(lambda_nm*1e-9));
 
             % textures: air on top, the slices from top to bottom, substrate
             textures = cell(1, n_layers+2);
@@ -646,6 +646,81 @@ classdef Blazr < handle
             end
             th_nm = height_m*1e9/n_layers;
             profile = {[0, th_nm*ones(1,n_layers), 0], [1, 2:(n_layers+1), n_layers+2]};
+
+            parm = res0(pol);
+            parm.res1.trace = 0;
+            beta0 = sin(pi/2-grazing_angle_rad);
+            aa = res1(lambda_nm, p_nm, textures, nn, beta0, parm);
+            ef = res2(aa, profile, parm);
+
+            eta = zeros(size(order));
+            for i_o = 1:numel(order)
+                e = ef.inc_top_reflected.efficiency{-order(i_o)};
+                if isempty(e)
+                    e = 0;  % order does not propagate
+                end
+                eta(i_o) = e;
+            end
+
+            retio
+        end
+
+        function eta = efficiency_slices(pitch_m, wavelength_m, ...
+                grazing_angle_rad, n_re, n_im, n_edges, edges_m, codes, ...
+                slice_textures, heights_m, order, nn, pol)
+            % EFFICIENCY_SLICES efficiency of a grating given as slices
+            %   eta = Blazr.efficiency_slices(pitch_m, wavelength_m, ...
+            %           grazing_angle_rad, n_re, n_im, n_edges, edges_m, ...
+            %           codes, slice_textures, heights_m, order, nn, pol)
+            %
+            % The low-level solver behind xreticolo's coated profiles: the
+            % caller has already cut the grating (substrate, coatings) into
+            % slices, listed from the top down, each made of one of a set
+            % of distinct textures (RETICOLO solves each texture once).
+            %
+            % n_re, n_im   refractive indices, RETICOLO convention
+            %              (n = 1 - delta + i*beta); n(1) is the top medium
+            %              and n(end) the substrate (bottom medium)
+            % n_edges(k)   number of segments in texture k (0: homogeneous)
+            % edges_m      segment starts within one period [0, pitch_m),
+            %              the first at 0, all textures concatenated [m]
+            % codes        index into n of each segment's material, all
+            %              textures concatenated (one code for a
+            %              homogeneous texture)
+            % slice_textures  texture (1-based) of each slice
+            % heights_m    thickness of each slice [m]
+            % order        diffraction order(s), sign as efficiency_blazedx
+            % nn, pol      Fourier orders (-nn..nn); 1 for TE, -1 for TM
+            addpath(genpath('RETICOLO V7'))
+            retio
+
+            n = n_re(:).' + 1i*n_im(:).';
+            p_nm = pitch_m*1e9;
+            lambda_nm = wavelength_m*1e9;
+            n_textures = numel(n_edges);
+
+            textures = cell(1, n_textures+2);
+            textures{1} = n(1);
+            textures{n_textures+2} = n(end);
+            i_edge = 0;
+            i_code = 0;
+            for j = 1:n_textures
+                k = n_edges(j);
+                if k == 0
+                    textures{j+1} = n(codes(i_code+1));
+                    i_code = i_code + 1;
+                else
+                    x_nm = [edges_m(i_edge+(1:k)), pitch_m]*1e9;
+                    c = codes(i_code+(1:k));
+                    % RETICOLO: each point carries the index left of it, so
+                    % the segment ends; the first segment wraps round
+                    textures{j+1} = {x_nm(2:end), n(c)};
+                    i_edge = i_edge + k;
+                    i_code = i_code + k;
+                end
+            end
+            profile = {[0, heights_m(:).'*1e9, 0], ...
+                [1, slice_textures(:).'+1, n_textures+2]};
 
             parm = res0(pol);
             parm.res1.trace = 0;
@@ -772,7 +847,7 @@ classdef Blazr < handle
             lambda_nm = wavelength_m*1e9;
             
             % complex index of gold
-            n_mat = Blazr.material_index(material, 1239/lambda_nm);
+            n_mat = Blazr.material_index(material, Blazr.h*Blazr.c/Blazr.eV/(lambda_nm*1e-9));
             %n_mat = 1-2.1062E-03+1i*1.0306E-03;
             
             textures = cell(1,N_blaze_layers+2);
@@ -838,7 +913,7 @@ classdef Blazr < handle
             lambda_nm = wavelength_m*1e9;
 
             % complex index of gold
-            n_mat = Blazr.material_index(material, 1239/lambda_nm);
+            n_mat = Blazr.material_index(material, Blazr.h*Blazr.c/Blazr.eV/(lambda_nm*1e-9));
 
             textures = cell(1,N_blaze_layers+2);
 

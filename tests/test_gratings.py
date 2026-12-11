@@ -8,6 +8,7 @@ import pytest
 from periodictable import xsf
 
 import xreticolo as xr
+from xreticolo.materials import _HC_EV_M
 
 DATA = Path(__file__).parent / "data"
 
@@ -40,7 +41,7 @@ def test_constant_deviation_satisfies_grating_equation():
     E_eV = np.array([100.0, 806.0, 2000.0])
     g, deviation = 1200e3, np.radians(4)
     alpha, beta, theta = xr.constant_deviation_trajectory(E_eV, g, deviation, order=2)
-    wavelength = 1.23984198e-6 / E_eV
+    wavelength = _HC_EV_M / E_eV
     assert np.sin(alpha) + np.sin(beta) == pytest.approx(2 * wavelength * g)
     assert alpha - beta == pytest.approx(np.pi - deviation)
 
@@ -118,7 +119,7 @@ def test_anti_blazed_staircase_matches_efficiency_blazed_anti(frac_anti):
     xs.append(p)
     ys.append(0.0)
 
-    expected = xr.call("efficiency_blazed_anti", p, th, 1.23984198e-6 / E_eV, grazing, "Au", frac_anti)
+    expected = xr.call("efficiency_blazed_anti", p, th, _HC_EV_M / E_eV, grazing, "Au", frac_anti)
     got = xr.efficiency_profile(xs, ys, g, E_eV, grazing, "Au", 1,
                                 n_layers=n - 1, n_fourier=20, polarization="TM")
     assert got == pytest.approx(expected, rel=1e-6)
@@ -145,8 +146,8 @@ def test_vls_trajectory_matches_octave(design):
     py = np.array(xr.vls_trajectory(np.array(energies), E0_eV, g_lpm, p_m, q_m, cff))
     for i, E in enumerate(energies):
         octave = xr.call("vls_trajectory", E, E0_eV, g_lpm, p_m, q_m, cff, nargout=3)
-        # Blazr.m's h*c/e differs from CODATA 2018 in the 9th digit
-        np.testing.assert_allclose(py[:, i], octave, rtol=0, atol=1e-8)
+        # same constants (exact SI) and formulas: rounding only
+        np.testing.assert_allclose(py[:, i], octave, rtol=0, atol=1e-12)
 
 
 def test_vls_trajectory_design_point_and_types():
@@ -154,7 +155,7 @@ def test_vls_trajectory_design_point_and_types():
     alpha, beta, theta = xr.vls_trajectory(E0_eV, E0_eV, g_lpm, p_m, q_m, cff)
     assert all(type(v) is float for v in (alpha, beta, theta))
     assert np.cos(beta) / np.cos(alpha) == pytest.approx(cff, rel=1e-9)
-    wavelength_m = 1.23984198e-6 / E0_eV
+    wavelength_m = _HC_EV_M / E0_eV
     assert np.sin(alpha) + np.sin(beta) == pytest.approx(wavelength_m * g_lpm, rel=1e-9)
     assert theta == pytest.approx((alpha - beta) / 2)
     arrays = xr.vls_trajectory([400.0, 806.0], E0_eV, g_lpm, p_m, q_m, cff)

@@ -26,8 +26,12 @@ DEFAULT_DENSITIES = {
     "SiC": 2.9,
 }
 
-# h*c [eV*m] (CODATA 2018), photon wavelength = _HC_EV_M / E_eV
-_HC_EV_M = 1.23984198e-6
+# exact SI (2019) values, the same as Blazr.m's
+_PLANCK_JS = 6.62607015e-34
+_SPEED_OF_LIGHT_M_S = 299792458.0
+_ELEMENTARY_CHARGE_C = 1.602176634e-19
+# h*c/e [eV*m]: photon wavelength = _HC_EV_M / E_eV
+_HC_EV_M = _PLANCK_JS * _SPEED_OF_LIGHT_M_S / _ELEMENTARY_CHARGE_C
 
 # Henke tables cover 10 eV - 30 keV.
 E_MIN_EV = 10.0

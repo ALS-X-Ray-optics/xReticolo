@@ -1,1 +1,2 @@
 recursive-include src/xreticolo/_resources *
+global-exclude octave-workspace octave-core

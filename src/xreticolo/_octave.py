@@ -72,8 +72,11 @@ def _build_set_material_code(material):
 
 
 def _setup_path_code():
-    # _to_octave_literal quotes safely, e.g. a user folder with an apostrophe
+    # _to_octave_literal quotes safely, e.g. a user folder with an apostrophe.
+    # Octave runs in the package's _resources folder: no crash dump
+    # (octave-workspace) there if the process is killed.
     return (
+        "crash_dumps_octave_core(false);\n"
         f"addpath({_to_octave_literal(str(_RESOURCES_DIR))});\n"
         f"addpath(genpath({_to_octave_literal(str(_ENGINE_DIR))}));\n"
     )

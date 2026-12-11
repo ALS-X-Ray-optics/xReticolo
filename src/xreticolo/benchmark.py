@@ -31,6 +31,7 @@ REFERENCE_EXAMPLE_RUNTIMES_S = {   # whole notebook, run top to bottom
     "example_04_arbitrary_profile": 60,
     "example_05_monochromator_throughput": 18,
     "example_06_lamellar_param_sweep": 103,
+    "example_09_coated_grating": 231,
 }
 
 _G_LPM = 287.44e3

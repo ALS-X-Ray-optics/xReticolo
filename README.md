@@ -123,7 +123,8 @@ for full worked notebooks: blazed and lamellar gratings, efficiency vs.
 photon energy, the harmonics example below, a measured (AFM) groove
 profile, the throughput of a whole monochromator (pre-mirror × grating), a
 lamellar-grating depth and duty-cycle sweep against harmonic contamination,
-and a speed test for your computer.
+a speed test for your computer, coated mirrors and multilayers, and coated
+gratings (a thin-film blazed grating and a multilayer grating).
 
 ## How long does it take?
 
@@ -154,6 +155,8 @@ xr.speed_test()
 | 05 monochromator throughput | 18 s | ~3.5 min |
 | 06 lamellar depth and duty-cycle sweep | 1.7 min | ~20 min |
 | 07 speed test | 30 s | ~5 min |
+| 08 coated mirrors and multilayers | 7 s | seconds (Python only, no Octave) |
+| 09 coated gratings (thin film, multilayer) | 4 min | ~45 min |
 
 The M2 Max times were measured with Octave 10.3.0. The NUC column scales
 them by the ~12× difference in blazed-grating speed, so treat it as a rough
@@ -266,6 +269,94 @@ trajectory over the mirror's reflectivity map, to see where it crosses the
 critical angle and cuts off:
 
 ![Pre-mirror trajectory over gold and carbon reflectivity maps (photon energy vs grazing angle), with the critical angle](https://raw.githubusercontent.com/ALS-X-Ray-optics/xReticolo/main/docs/example_05_reflectivity_map.png)
+
+## Coatings and multilayers
+
+`xr.multilayer_reflectivity` gives the reflectivity of any stack of flat
+layers on a substrate: a protective or low-energy coating on a mirror, or
+a periodic multilayer. It is exact for flat layers (Parratt's recursion),
+with Névot–Croce roughness at each interface, runs in Python without
+Octave, and takes about 40 µs per point even for a 200-layer stack.
+
+```python
+import numpy as np
+import xreticolo as xr
+
+E_eV = np.linspace(100, 4000, 1000)
+grazing_rad = np.deg2rad(1.5)
+
+# 10 nm of carbon on a gold mirror, 0.3 nm rms roughness on the gold
+R_coated = xr.multilayer_reflectivity([("C@2.2", 10e-9)], ("Au", 0.3e-9), E_eV, grazing_rad)
+
+# W/Si multilayer: 100 periods of 3 nm, 1 nm of W in each, on Si
+stack = xr.periodic_multilayer("W", "Si", period_m=3e-9, n_periods=100,
+                               gamma=1/3, roughness_m=0.3e-9)
+R_ml = xr.multilayer_reflectivity(stack, "Si", 12e3, np.deg2rad(np.linspace(0.5, 1.5, 1001)))
+```
+
+It agrees with RETICOLO solving the same flat stack to 1e-10, and with
+CXRO's multilayer calculator to 1e-4 at the Bragg peak.
+[Example 08](https://github.com/ALS-X-Ray-optics/xReticolo/blob/main/examples/example_08_multilayers.ipynb)
+covers a carbon-coated gold mirror, a W/Si multilayer at 12 keV and a Mo/Si
+EUV multilayer:
+
+![Reflectivity of a gold mirror with 10 and 30 nm carbon coatings, against bare gold and solid carbon, 100-4000 eV at 1.5 degrees grazing](https://raw.githubusercontent.com/ALS-X-Ray-optics/xReticolo/main/docs/example_08_coated_mirror.png)
+
+## Coated gratings
+
+`efficiency_profile` also takes a `coating`: layers on top of the groove
+profile, from the top down, as for `multilayer_reflectivity`. The coating
+follows the grooves, either shifted straight up (`growth="vertical"`, as
+from evaporation) or with the same thickness normal to every facet
+(`growth="normal"`, closer to sputtering):
+
+```python
+import numpy as np
+import xreticolo as xr
+
+g_lpm = 4444e3
+x_m, y_m = xr.blazed_profile(g_lpm, blaze_angle_deg=2.9, antiblaze_angle_deg=67.6)
+x_m, y_m = (1 / g_lpm - x_m)[::-1], y_m[::-1]     # mirrored: blazed for order -1
+eta = xr.efficiency_profile(x_m, y_m, g_lpm, 640, np.deg2rad(8), "Si", order=-1,
+                            coating=[("Au", 4e-9), ("Cr", 1e-9)], n_layers=200)
+print(f"{eta:.3f}")   # 0.098 (TM; 0.100 in TE)
+```
+
+A flat "grating" coated this way gives exactly `multilayer_reflectivity`.
+[Example 09](https://github.com/ALS-X-Ray-optics/xReticolo/blob/main/examples/example_09_coated_grating.ipynb)
+reproduces Voronov *et al.*,
+[Opt. Lett. 50, 5929 (2025)](https://doi.org/10.1364/OL.573022): on a
+4444 l/mm blazed grating at 640 eV, 4 nm of Au on 1 nm of Cr nearly doubles
+the efficiency of the usual 30 nm of Au, by thin-film interference:
+
+![Efficiency of a 4444 l/mm blazed grating at 640 eV against Au thickness on 1 nm Cr, with the paper's measured and calculated values](https://raw.githubusercontent.com/ALS-X-Ray-optics/xReticolo/main/docs/example_09_thin_film.png)
+
+The same example reproduces the design calculation of the multilayer grating
+of SOLEIL's SIRIUS beamline, from Dennetière *et al.*,
+[J. Synchrotron Rad. 33, 63–72 (2026)](https://doi.org/10.1107/S1600577525009968):
+a 2400 l/mm lamellar grating, 3.3 nm deep, under 35 periods of Cr/B4C,
+used from 1 to 5 keV:
+
+```python
+import numpy as np
+import xreticolo as xr
+
+g_lpm, depth_m = 2400e3, 3.3e-9
+p_m = 1 / g_lpm
+x_m = np.array([0, 0, p_m / 2, p_m / 2])          # lamellar, duty cycle 0.5
+y_m = np.array([0, depth_m, depth_m, 0])
+stack = xr.periodic_multilayer("Cr", "B4C@2.52", period_m=6.6e-9, n_periods=35, gamma=0.38)
+
+# angles from the paper's grating angle Omega = (alpha - beta)/2 = 0.80 deg
+E_eV, omega = 4200, np.deg2rad(0.80)
+wavelength_m = 6.62607015e-34 * 299792458 / 1.602176634e-19 / E_eV
+alpha = np.arccos(wavelength_m * g_lpm / (2 * np.sin(omega))) - omega
+eta = xr.efficiency_profile(x_m, y_m, g_lpm, E_eV, np.pi / 2 - alpha, "Si", order=-1,
+                            coating=stack, n_layers=1, n_fourier=8, polarization="TE")
+print(f"{eta:.2f}")   # 0.69
+```
+
+![Efficiency of the SIRIUS Cr/B4C multilayer grating against photon energy for six grating angles, reproducing Dennetiere et al. 2026, Fig. 1](https://raw.githubusercontent.com/ALS-X-Ray-optics/xReticolo/main/docs/example_09_multilayer_grating.png)
 
 ## What's bundled
 
