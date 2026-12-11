@@ -46,7 +46,9 @@ E_eV takes one value or a comma-separated list (at most {max_e}).
 GET /blazed    g_lpm, blaze_deg, E_eV, material, [order=1], ANGLE
 GET /lamellar  g_lpm, depth_m, E_eV, material, [duty=0.5], [order=1], ANGLE
 GET /mirror    material, E_eV, grazing_deg, [roughness_m=0]
-GET /angles    E_eV, g_lpm, [order=1], ANGLE      -> grazing angle on the grating (deg)
+GET /angles    E_eV, g_lpm, [order=1], [which=grating], ANGLE   -> grazing angle (deg):
+               which=grating (incidence), exit (diffracted beam) or premirror
+               (PGM plane pre-mirror: 90 - theta, theta = (alpha - beta)/2)
 GET /health
 
 ANGLE, one of:
@@ -156,27 +158,53 @@ def _angle_spec(params):
 # -- calculations (cached) ----------------------------------------------------
 
 @functools.lru_cache(maxsize=16384)
-def _grazing_rad(spec, E_eV, g_lpm, order):
+def _alpha_beta(spec, E_eV, g_lpm, order):
+    """Incidence and diffraction angles from the grating normal (rad), beta < 0.
+
+    beta is NaN when the grazing angle is given and no order diffracts there.
+    """
     from .gratings import constant_deviation_trajectory, fixed_cff_trajectory, vls_trajectory
+    from .materials import _HC_EV_M
 
     kind = spec[0]
-    if kind == "grazing":
-        return math.radians(spec[1])
     try:
+        if kind == "grazing":
+            alpha = math.pi / 2 - math.radians(spec[1])
+            k = order * g_lpm * _HC_EV_M / E_eV       # sin(alpha) + sin(beta) = k
+            beta = math.asin(k - math.sin(alpha)) if abs(k - math.sin(alpha)) <= 1 else math.nan
+            return alpha, beta
         if kind == "deviation":
-            alpha, _, _ = constant_deviation_trajectory(E_eV, g_lpm, math.radians(spec[1]), order)
+            alpha, beta, _ = constant_deviation_trajectory(
+                E_eV, g_lpm, math.radians(spec[1]), order)
         elif kind == "cff":
-            alpha, _, _ = fixed_cff_trajectory(E_eV, g_lpm, spec[1], order)
+            alpha, beta, _ = fixed_cff_trajectory(E_eV, g_lpm, spec[1], order)
         else:
             # Only order*lambda enters the grating and focusing equations, so
-            # order m at E sits at the first-order angle for E/m (harmonics).
+            # order m at E sits at the first-order angles for E/m (harmonics).
             _, cff, E0_eV, p_m, q_m = spec
-            alpha, _, _ = vls_trajectory(E_eV / order, E0_eV, g_lpm, p_m, q_m, cff)
+            alpha, beta, _ = vls_trajectory(E_eV / order, E0_eV, g_lpm, p_m, q_m, cff)
     except ValueError as err:
         raise BadRequest(f"no grating angle at {E_eV:g} eV: {err}") from None
-    if not math.isfinite(alpha):
+    if not (math.isfinite(alpha) and math.isfinite(beta)):
         raise BadRequest(f"no grating angle at {E_eV:g} eV for these parameters")
-    return math.pi / 2 - alpha
+    return alpha, beta
+
+
+def _grazing_rad(spec, E_eV, g_lpm, order):
+    """Grazing incidence angle on the grating."""
+    return math.pi / 2 - _alpha_beta(spec, E_eV, g_lpm, order)[0]
+
+
+def _angle_deg(which, spec, E_eV, g_lpm, order):
+    """Grazing angle (deg) on the grating, at its exit, or on a PGM pre-mirror."""
+    alpha, beta = _alpha_beta(spec, E_eV, g_lpm, order)
+    if which == "grating":
+        return math.degrees(math.pi / 2 - alpha)
+    if not math.isfinite(beta):
+        raise BadRequest(f"no diffracted order {order} at {E_eV:g} eV for this grazing angle")
+    if which == "exit":
+        return math.degrees(math.pi / 2 + beta)
+    return math.degrees(math.pi / 2 - (alpha - beta) / 2)   # premirror: 90 deg - theta
 
 
 @functools.lru_cache(maxsize=16384)
@@ -231,8 +259,11 @@ def answer(path, params):
                 [_mirror(material, E, grazing, roughness) for E in energies], energies)
     if path == "/angles":
         g, order, spec = _positive(params, "g_lpm"), _order(params), _angle_spec(params)
-        return ("grazing_deg",
-                [math.degrees(_grazing_rad(spec, E, g, order)) for E in energies], energies)
+        which = _single(params, "which", "grating")
+        if which not in ("grating", "exit", "premirror"):
+            raise BadRequest("which must be grating, exit or premirror")
+        column = "grazing_deg" if which == "grating" else f"{which}_grazing_deg"
+        return column, [_angle_deg(which, spec, E, g, order) for E in energies], energies
     raise LookupError(path)
 
 

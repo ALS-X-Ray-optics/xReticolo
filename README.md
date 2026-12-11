@@ -147,18 +147,27 @@ efficiency queries, and spreadsheet cells fetch the answers with
    "Enable Editing" on a downloaded file; LibreOffice may ask you to allow
    updating links.
 
-Endpoints: `/blazed`, `/lamellar`, `/mirror` and `/angles` (the grazing angle
-on the grating). The angle is given as `grazing_deg`, `deviation_deg` (plane
+Endpoints: `/blazed`, `/lamellar`, `/mirror` and `/angles` (grazing angles:
+`which=grating`, the default, `exit` for the diffracted beam, or `premirror`
+for a PGM pre-mirror, 90° − θ). The grating angle is given as `grazing_deg`, `deviation_deg` (plane
 grating, constant deviation), `cff` (plane grating, fixed cff) or `cff` with
 `E0_eV`, `p_m` and `q_m` (VLS grating; order *m* at *E* uses the first-order
 angle for *E*/*m*). `E_eV` also takes a comma-separated list, and
 `&format=csv` adds a header and an energy column.
 
-[`examples/example_03_harmonics.xlsx`](https://github.com/ALS-X-Ray-optics/xReticolo/blob/main/examples/example_03_harmonics.xlsx)
-is example 03 as a workbook, from 50 to 1600 eV. Its "Live" sheet fetches the
-three orders from the server; edit the yellow cells to change the grating.
-Its "Computed values" sheet holds the same results as plain numbers with a
-chart, and opens in any spreadsheet.
+Two examples come as workbooks. Each has a "Live" sheet that fetches its
+values from the server (edit the yellow cells to change the inputs) and a
+"Computed values" sheet with the same results as plain numbers and charts,
+which opens in any spreadsheet:
+
+- [`examples/example_03_harmonics.xlsx`](https://github.com/ALS-X-Ray-optics/xReticolo/blob/main/examples/example_03_harmonics.xlsx):
+  example 03 from 50 to 1600 eV, the efficiency of the first three orders.
+- [`examples/example_05_monochromator_throughput.xlsx`](https://github.com/ALS-X-Ray-optics/xReticolo/blob/main/examples/example_05_monochromator_throughput.xlsx):
+  example 05 from 250 to 4000 eV: pre-mirror and grating angles, mirror
+  reflectivity at E, 2E and 3E, grating efficiency in orders 1–3, the
+  throughput of each order and the harmonic contamination (2E/E and 3E/E,
+  ratios of throughputs, so the mirror's lower reflectivity at 2E and 3E is
+  included).
 
 If a cell shows `#NAME?`, the spreadsheet has no `WEBSERVICE`. If every cell
 shows `#VALUE!`, the server is not running (or is on another port); if only

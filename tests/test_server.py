@@ -76,6 +76,23 @@ def test_vls_harmonic_uses_fundamental_angle(base_url):
         xr.efficiency_blazedx(850e3, 1.2, 300.0, math.pi / 2 - alpha, "Au", 2), rel=1e-12)
 
 
+def test_premirror_and_exit_angles(base_url):
+    # example 05: VLS grating, pre-mirror at 90 deg - theta
+    vls = "cff=1.577&E0_eV=806&p_m=24.301&q_m=7.573&g_lpm=287.44e3"
+    alpha, beta, theta = xr.vls_trajectory(1000.0, 806.0, 287.44e3, 24.301, 7.573, 1.577)
+    for which, expected in (("premirror", math.pi / 2 - theta), ("exit", math.pi / 2 + beta),
+                            ("grating", math.pi / 2 - alpha)):
+        status, text = get(f"{base_url}/angles?E_eV=1000&which={which}&{vls}")
+        assert status == 200
+        assert float(text) == pytest.approx(math.degrees(expected), rel=1e-12)
+    # a given grazing angle: beta from the grating equation
+    status, text = get(f"{base_url}/angles?E_eV=1000&which=premirror&g_lpm=287.44e3"
+                       f"&grazing_deg={math.degrees(math.pi / 2 - alpha)!r}")
+    assert float(text) == pytest.approx(math.degrees(math.pi / 2 - theta), rel=1e-9)
+    status, text = get(f"{base_url}/angles?E_eV=1000&which=mirror&{vls}")
+    assert status == 400 and "which" in text
+
+
 def test_csv_format_and_angles(base_url):
     status, text = get(f"{base_url}/angles?g_lpm=600e3&E_eV=500&deviation_deg=6&format=csv")
     assert status == 200
