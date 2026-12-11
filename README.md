@@ -169,6 +169,11 @@ which opens in any spreadsheet:
   ratios of throughputs, so the mirror's lower reflectivity at 2E and 3E is
   included).
 
+The scripts that build them, and one that checks a workbook's formulas
+against a running server, are in
+[`examples/tools/`](https://github.com/ALS-X-Ray-optics/xReticolo/tree/main/examples/tools)
+(they need `openpyxl`).
+
 If a cell shows `#NAME?`, the spreadsheet has no `WEBSERVICE`. If every cell
 shows `#VALUE!`, the server is not running (or is on another port); if only
 some do, open that cell's URL in a browser to read the error.
