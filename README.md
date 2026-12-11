@@ -103,38 +103,70 @@ type=blazed,g_lpm=287440.0,blaze_deg=0.4,E0_eV=806,cff=1.577,xreticolo=0.3.0,col
 ...
 ```
 
-### From a spreadsheet
+### From a spreadsheet (*experimental*)
 
-`xreticolo-serve` (or `xr.serve()` from Python) starts a small web server on
-this computer that answers efficiency queries, so a spreadsheet can fetch them
-with `WEBSERVICE`:
+> **Experimental, and only for Excel for Windows or LibreOffice Calc** (any
+> system). It relies on the `WEBSERVICE` function, which Excel for Mac, Excel
+> on the web and Google Sheets do not have. Google Sheets could not use it
+> anyway: it fetches URLs from Google's computers, which cannot reach a server
+> on yours.
 
-```text
-=NUMBERVALUE(WEBSERVICE("http://127.0.0.1:8765/blazed?g_lpm=1200e3&blaze_deg=1&E_eV="&A2&"&cff=2&material=Au"), ".")
-```
+`xreticolo-serve` starts a small web server on your computer that answers
+efficiency queries, and spreadsheet cells fetch the answers with
+`WEBSERVICE`. It is not in the PyPI release yet: install from GitHub.
 
-Put energies in column A and fill the formula down. Each answer is plain text,
-one number per energy; `NUMBERVALUE(..., ".")` turns it into a number whatever
-the spreadsheet's decimal separator. Open <http://127.0.0.1:8765/> in a browser
-for all endpoints: `/blazed`, `/lamellar`, `/mirror` and `/angles`. The angle
-on the grating is given as `grazing_deg`, `deviation_deg` (plane grating,
-constant deviation), `cff` (plane grating, fixed cff) or `cff` with `E0_eV`,
-`p_m` and `q_m` (VLS grating). `E_eV` also takes a comma-separated list, and
+1. Install, in the Python environment where xreticolo runs:
+
+   ```bash
+   pip install git+https://github.com/ALS-X-Ray-optics/xReticolo
+   ```
+
+2. Start the server and leave the terminal open (Ctrl+C stops it):
+
+   ```bash
+   xreticolo-serve          # or: python -m xreticolo.server
+   ```
+
+   It prints `xreticolo server on http://127.0.0.1:8765/`. Open that address
+   in a browser to see the endpoints. `--port 9000` picks another port, and
+   `--quiet` stops it logging each request. From Python, `xr.serve()` does the
+   same (it blocks until interrupted).
+
+3. In a cell, fetch a value:
+
+   ```text
+   =NUMBERVALUE(WEBSERVICE("http://127.0.0.1:8765/blazed?g_lpm=1200e3&blaze_deg=1&E_eV="&A2&"&cff=2&material=Au"), ".")
+   ```
+
+   Put energies in column A and fill the formula down. Each answer is plain
+   text; `NUMBERVALUE(..., ".")` turns it into a number whatever the
+   spreadsheet's decimal separator.
+
+4. If cells stay empty, force a full recalculation: Ctrl+Alt+F9 in Excel,
+   Ctrl+Shift+F9 in LibreOffice. Excel calculates nothing until you click
+   "Enable Editing" on a downloaded file; LibreOffice may ask you to allow
+   updating links.
+
+Endpoints: `/blazed`, `/lamellar`, `/mirror` and `/angles` (the grazing angle
+on the grating). The angle is given as `grazing_deg`, `deviation_deg` (plane
+grating, constant deviation), `cff` (plane grating, fixed cff) or `cff` with
+`E0_eV`, `p_m` and `q_m` (VLS grating; order *m* at *E* uses the first-order
+angle for *E*/*m*). `E_eV` also takes a comma-separated list, and
 `&format=csv` adds a header and an energy column.
 
 [`examples/example_03_harmonics.xlsx`](https://github.com/ALS-X-Ray-optics/xReticolo/blob/main/examples/example_03_harmonics.xlsx)
-is example 03 as a workbook, from 50 to 1600 eV: its "Live" sheet fetches the
-three orders from the server (`order=2` at `2E` uses the grating angle for
-`E`), and its "Computed values" sheet holds the same results as plain
-numbers with a chart, for spreadsheets without `WEBSERVICE`.
+is example 03 as a workbook, from 50 to 1600 eV. Its "Live" sheet fetches the
+three orders from the server; edit the yellow cells to change the grating.
+Its "Computed values" sheet holds the same results as plain numbers with a
+chart, and opens in any spreadsheet.
 
-The server listens on 127.0.0.1 only, has no password, computes one query at a
-time and remembers answers, so recalculating a sheet is instant. Wrong
-parameters give `#VALUE!`; open the same URL in a browser to read why.
+If a cell shows `#NAME?`, the spreadsheet has no `WEBSERVICE`. If every cell
+shows `#VALUE!`, the server is not running (or is on another port); if only
+some do, open that cell's URL in a browser to read the error.
 
-`WEBSERVICE` is available in Excel for Windows and LibreOffice Calc. Excel for Mac
-and Excel on the web do not have it, and Google Sheets cannot reach a server
-on your own computer: its `IMPORTDATA` runs on Google's machines.
+The server listens on 127.0.0.1 only (this computer), has no password,
+computes one query at a time and remembers answers, so recalculating a sheet
+is instant.
 
 ## Materials
 
