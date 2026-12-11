@@ -194,6 +194,16 @@ def profile_layers(x_m, y_m, g_lpm, n_layers=100):
     return layers, float(height_m)
 
 
+def __getattr__(name):
+    # xr.diff: the differentiable (JAX/meent) versions, imported on first use
+    # so that the package never needs JAX otherwise.
+    if name == "diff":
+        import importlib
+
+        return importlib.import_module(".diff", __name__)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 __all__ = [
     "call",
     "OctaveError",

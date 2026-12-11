@@ -438,6 +438,56 @@ print(f"{eta:.2f}")   # 0.69
 
 ![Efficiency of the SIRIUS Cr/B4C multilayer grating against photon energy for six grating angles, reproducing Dennetiere et al. 2026, Fig. 1](https://raw.githubusercontent.com/ALS-X-Ray-optics/xReticolo/main/docs/example_09_multilayer_grating.png)
 
+## Differentiable gratings (*experimental*)
+
+`xr.diff` has the same functions and arguments as the main package, so far
+`efficiency_blazedx` and `efficiency_lamellarx`, solved with the RCWA code
+[meent](https://github.com/kc-ml2/meent) in [JAX](https://docs.jax.dev)
+instead of RETICOLO in Octave. The results are JAX arrays: `jax.grad` gives
+derivatives with respect to any input (line density, blaze angle, depth, duty
+cycle, angle, energy, index), and arrays of energies are solved together in
+one compiled call. Octave is not needed.
+
+```bash
+pip install "xreticolo[diff]"      # adds jax, optax and meent
+```
+
+```python
+import jax
+import numpy as np
+import xreticolo as xr
+import xreticolo.diff as xd        # import first: switches JAX to 64-bit floats
+
+Es_eV = np.linspace(250, 2500, 21)
+alpha, _, _ = xr.vls_trajectory(Es_eV, 806, 287.44e3, 24.301, 7.573, 1.577)
+eta = xd.efficiency_blazedx(287.44e3, 0.40, Es_eV, np.pi / 2 - alpha, "Au", 1)
+
+# derivative of the mean efficiency with respect to the blaze angle
+mean_eta = lambda blaze: xd.efficiency_blazedx(287.44e3, blaze, Es_eV, np.pi / 2 - alpha, "Au", 1).mean()
+print(jax.grad(mean_eta)(0.40))     # -0.61 per degree: a smaller blaze would do better
+```
+
+It agrees with the Octave functions to about 1e-6 (see `tests/test_diff.py`).
+Each layer's Fourier matrices are computed exactly from its edges, as
+RETICOLO does, so the geometry is differentiable. Things to know:
+
+- Use reverse-mode derivatives (`jax.grad`, `jax.jacrev`, and derivatives of
+  those): meent differentiates its eigendecomposition in reverse mode only,
+  so `jax.jacfwd` fails.
+- Derivatives with respect to `E_eV` hold the optical constants fixed (the
+  Henke tables are not differentiable). Pass the index itself as `material`
+  to differentiate with respect to it.
+- A single solve is slower than Octave (~0.15 s against ~0.09 s for a blazed
+  grating), but an array of energies runs at a few ms per energy.
+- meent 0.13 mishandles an absorbing substrate in TM polarization; `xr.diff`
+  works around it, and a test checks the flat-mirror case against Fresnel.
+
+[`examples/diff/`](https://github.com/ALS-X-Ray-optics/xReticolo/tree/main/examples/diff)
+has examples 01, 02 and 03 computed this way, each compared with RETICOLO,
+plus what the derivatives add: blaze-angle sensitivity and optimization (01),
+fabrication tolerances of depth and duty cycle (02), and how the harmonic
+content changes with the blaze angle (03).
+
 ## What's bundled
 
 - `Blazr.m` — the grating efficiency/trajectory wrapper.

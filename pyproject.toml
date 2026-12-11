@@ -37,6 +37,7 @@ Repository = "https://github.com/ALS-X-Ray-optics/xReticolo"
 [project.optional-dependencies]
 examples = ["numpy", "matplotlib", "jupyter", "tqdm", "ipywidgets"]
 test = ["pytest"]
+diff = ["jax>=0.4.35", "optax", "meent>=0.13.2,<0.14"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
